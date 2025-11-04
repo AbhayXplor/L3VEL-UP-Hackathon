@@ -1,0 +1,422 @@
+{
+  "name": "MAX - Cloud Hybrid (Voice)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtMinute": {}
+            }
+          ]
+        }
+      },
+      "id": "72ae0f5d-def9-40e5-a03e-760c78168c14",
+      "name": "Every 1 Minute",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        1328,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1Cd3Slli-1z7Pe77L7c94Qhx2V9ShkofGfCChUmkmoIU",
+          "mode": "list",
+          "cachedResultName": "Max SpreadSheet",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Cd3Slli-1z7Pe77L7c94Qhx2V9ShkofGfCChUmkmoIU/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Portfolio",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Cd3Slli-1z7Pe77L7c94Qhx2V9ShkofGfCChUmkmoIU/edit#gid=0"
+        },
+        "options": {}
+      },
+      "id": "8268492c-845c-4acc-b31a-97820ddd674d",
+      "name": "Read Portfolio",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        1552,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YwdNkcCOYnL5JRx4",
+          "name": "Google Sheets account"
+        }
+      },
+      "notes": "YOU MUST CONFIGURE THIS:\n1. Select your Google Credential.\n2. Enter your Sheet ID."
+    },
+    {
+      "parameters": {
+        "url": "https://api.coingecko.com/api/v3/simple/price",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "ids",
+              "value": "={{$json.Pair}}"
+            },
+            {
+              "name": "vs_currencies",
+              "value": "usd"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b65193f9-6c54-4bbc-a1a4-3df6fa0b3b55",
+      "name": "Get Live Price",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        1744,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cbfa941b-3abf-4b59-8480-3fee5ef7383d",
+              "name": "PNL_Percent",
+              "value": "={{ \n  ($json.current_price !== null && $json.Buy_Price > 0) \n    ? (($json.current_price - $json.Buy_Price) / $json.Buy_Price) * 100 \n    : null \n}}\n",
+              "type": "number"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "e5b14bda-f93f-4de2-bad5-960a37a50edf",
+      "name": "Calculate P&L",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2160,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "webhook",
+        "content": "=🚨 **Portfolio Alert: {{ $('Calculate P&L').item.json.Pair }}**\n\n📊 P&L: **{{ $('Calculate P&L').item.json.PNL_Percent }}%**",
+        "options": {},
+        "files": {
+          "values": [
+            {}
+          ]
+        }
+      },
+      "id": "62aec019-98e3-4d84-b8ea-7eff20677f37",
+      "name": "Send Alert1",
+      "type": "n8n-nodes-base.discord",
+      "typeVersion": 2,
+      "position": [
+        3760,
+        -144
+      ],
+      "webhookId": "8ad9acce-36b9-434e-bcf8-5d72671b3114",
+      "credentials": {
+        "discordWebhookApi": {
+          "id": "uA05GSqTwx5kgAhE",
+          "name": "Discord Webhook account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "0e0e5747-ed8e-443a-a371-e1d903b89a94",
+              "leftValue": "={{ $json.PNL_Percent || 0 }}",
+              "rightValue": 20,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            },
+            {
+              "id": "8da4009e-cbe6-4b65-910e-e21d8b696e45",
+              "leftValue": "={{ $json.PNL_Percent || 0 }}",
+              "rightValue": -10,
+              "operator": {
+                "type": "number",
+                "operation": "lt"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2352,
+        0
+      ],
+      "id": "d1d166bf-5da2-4a9d-a092-cb31e5f9edf7",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Extract price from CoinGecko response  \nlet price = null;\n\nfor (const key in $json) {\n  if ($json[key] && typeof $json[key] === 'object' && $json[key].usd) {\n    price = $json[key].usd;\n    break;\n  }\n}\n\n// The issue: HTTP Request overwrites everything\n// We need to check if Buy_Price exists in $json from previous nodes\n// Access the item's original data before HTTP Request modified it\nconst items = $('Read Portfolio').all();\nconst currentIndex = $itemIndex;\nconst originalData = items[currentIndex].json;\n\nreturn {\n  json: {\n    Pair: originalData.Pair,\n    Buy_Price: parseFloat(originalData.Buy_Price),\n    current_price: price\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1952,
+        0
+      ],
+      "id": "da783f0a-f2c0-4ac7-abae-4f392a296734",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://uncriticizingly-colubrine-milana.ngrok-free.dev/api/generate",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"phi3:mini\",\n  \"prompt\": \"You are a passive-aggressive AI assistant. The trading pair {{ $json.Pair }} has a P&L of {{ $json.PNL_Percent }}%. Roast this trade in one short, aggressive, sarcastic sentence.\",\n  \"stream\": false,\n  \"options\": {\n    \"temperature\": 0.8,\n    \"num_predict\": 50\n  }\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        2864,
+        -16
+      ],
+      "id": "87a313d1-84b0-40e1-8260-52989911c56a",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Extract the AI-generated text from Ollama response\nconst response = $json.response || \"\";\n\n// Clean up the text - remove quotes and extra spaces\nlet text = response.trim();\nif (text.startsWith('\"') && text.endsWith('\"')) {\n  text = text.slice(1, -1);\n}\n\n// Get the original data from Calculate P&L node\nconst pnlData = $node[\"Calculate P&L\"].json;\n\nreturn {\n  json: {\n    text: text,\n    Pair: pnlData.Pair,\n    PNL_Percent: pnlData.PNL_Percent,\n    current_price: pnlData.current_price,\n    Buy_Price: pnlData.Buy_Price\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3088,
+        -16
+      ],
+      "id": "575f7e79-a7d0-4356-804f-c9146a665cb4",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://texttospeech.googleapis.com/v1/text:synthesize?key=AIzaSyAQHZ7-TsMrJ5p56JjIuR0ZdRPP06nbDK0",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {\n  \"input\": {\n    \"text\": $json.text\n  },\n  \"voice\": {\n    \"languageCode\": \"en-US\",\n    \"name\": \"en-US-Wavenet-D\",\n    \"ssmlGender\": \"MALE\"\n  },\n  \"audioConfig\": {\n    \"audioEncoding\": \"MP3\",\n    \"pitch\": 0,\n    \"speakingRate\": 1.1\n  }\n} }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        3296,
+        -16
+      ],
+      "id": "c82b717d-6fa0-487a-9e53-c73492ca4c46",
+      "name": "HTTP Request2"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Google returns base64 audio in \"audioContent\"\nconst audioBase64 = $json.audioContent;\n\n// Convert base64 to binary\nconst audioBuffer = Buffer.from(audioBase64, 'base64');\n\nreturn {\n  json: {\n    data: audioBuffer,\n    Pair: $json.Pair,\n    PNL_Percent: $json.PNL_Percent\n  },\n  binary: {\n    data: {\n      data: audioBuffer,\n      mimeType: 'audio/mp3',\n      fileName: 'roast.mp3'\n    }\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3536,
+        -16
+      ],
+      "id": "38f9159e-bd8a-41d5-86de-a99b63274737",
+      "name": "Extract Google TTS Audio"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.twilio.com/2010-04-01/Accounts/ACc27aab9760eaeadee0c5b04cb93a0cec/Calls.json",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"From\": \"+12174398361\",\n  \"To\": \"+971502913436\",\n  \"Twiml\": \"<Response><Say voice='Google.en-GB-Neural2-B'>This is a test call from MAX</Say></Response>\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        3664,
+        352
+      ],
+      "id": "fb71a3fd-5c8a-401b-b53c-0237aa0362a9",
+      "name": "HTTP Request5",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "8qVnp4kk2qBJV9IT",
+          "name": "Unnamed credential"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Every 1 Minute": {
+      "main": [
+        [
+          {
+            "node": "Read Portfolio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Portfolio": {
+      "main": [
+        [
+          {
+            "node": "Get Live Price",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Live Price": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calculate P&L": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Calculate P&L",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request2": {
+      "main": [
+        [
+          {
+            "node": "Extract Google TTS Audio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Google TTS Audio": {
+      "main": [
+        [
+          {
+            "node": "Send Alert1",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "HTTP Request5",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Alert1": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "4aff8458-e92c-416a-b2d1-c20c6391b4cf",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "7b89ee02610c42e30427e7620451295b29f2696e733bc78f3279b40d9264e206"
+  },
+  "id": "cN7dyFSseO07xM16",
+  "tags": []
+}
