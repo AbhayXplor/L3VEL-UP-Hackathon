@@ -1,0 +1,102 @@
+{
+  "name": "OSCAR Financial Call",
+  "nodes": [
+    {
+      "parameters": {},
+      "name": "Start",
+      "type": "n8n-nodes-base.start",
+      "typeVersion": 1,
+      "position": [
+        496,
+        80
+      ],
+      "id": "72e547cf-7108-407a-a723-2b7150c13117"
+    },
+    {
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "url": "https://api.twilio.com/2010-04-01/Accounts/{{$node[\"Twilio Auth\"].json[\"accountSid\"]}}/Calls.json",
+        "options": {}
+      },
+      "name": "Make Call",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [
+        688,
+        80
+      ],
+      "id": "33405c5a-9f53-48eb-b5cb-c2d438bfe484"
+    },
+    {
+      "parameters": {
+        "from": "+12174398361",
+        "to": "+971503956422",
+        "message": "Hello,  Based on your current account balance, you have a total of 6,560 USDT available. At this point, I recommend allocating 500 USDT toward strategic investments in Solana (SOL) and Bitcoin (BTC).  Both SOL and BTC are showing strong technical momentum and long-term growth potential:  Bitcoin (BTC) continues to be the leading digital asset, often serving as a hedge during volatile market conditions.  Solana (SOL) has demonstrated rapid ecosystem expansion and increasing developer activity, making it a promising mid-to-long-term investment.  By investing 500 USDT, you’ll still retain a balance of 6,060 USDT, providing sufficient liquidity for future opportunities or market adjustments.",
+        "options": {}
+      },
+      "name": "Twilio Auth",
+      "type": "n8n-nodes-base.twilio",
+      "typeVersion": 1,
+      "position": [
+        496,
+        240
+      ],
+      "id": "461d5f17-9b03-4bda-9fda-1c3af2e58d2f",
+      "credentials": {
+        "twilioApi": {
+          "id": "nlR83L2OrqCKyIiG",
+          "name": "Twilio account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "functionCode": "const message = `Hello! This is your financial update.\n` +\n`You currently have 6,560 USDT in your account.\n` +\n`Right now, I recommend investing in SOLANA and Bitcoin.\n` +\n`I advise investing 500 USDT, which would leave you with 6,060 USDT remaining.`;\n\nconst twiml = `<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Response>\n  <Say voice=\"Polly.Aditi\">${message}</Say>\n</Response>`;\n\nreturn {\n  json: {\n    To: \"+971503956422\",\n    From: \"+12174398361\",\n    Twiml: twiml\n  }\n};"
+      },
+      "name": "Create Message",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [
+        496,
+        -64
+      ],
+      "id": "28924261-6b09-46bc-9f72-246aab0388d7"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Create Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Message": {
+      "main": [
+        [
+          {
+            "node": "Make Call",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "5f5e9c5d-ad35-4346-b5fa-7406bb8e855a",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "93ab7156092b374f9ee267658a4b756255db48bf1b36ef72d3d56e197feca736"
+  },
+  "id": "EPTVpRdWrJz09FxN",
+  "tags": []
+}
